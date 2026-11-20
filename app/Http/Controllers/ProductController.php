@@ -278,6 +278,8 @@ class ProductController extends Controller
             'image' => 'nullable',
             'preview_photo' => 'nullable',
             'preview_bg_photo' => 'nullable',
+            'remove_preview_photo' => 'sometimes|boolean',
+            'remove_preview_bg_photo' => 'sometimes|boolean',
             'currency' => 'nullable|in:MMK,USD,THB,SGD,CNY',
             'crystal' => 'nullable|string',
             'caliber_code' => 'nullable|string',
@@ -327,7 +329,11 @@ class ProductController extends Controller
             unset($validated['image']);
         }
 
-        if ($request->hasFile('preview_photo')) {
+        $removedPreviewPaths = [];
+        if ($request->boolean('remove_preview_photo')) {
+            $removedPreviewPaths[] = $product->preview_photo;
+            $validated['preview_photo'] = null;
+        } elseif ($request->hasFile('preview_photo')) {
             if ($product->preview_photo) {
                 Storage::disk('s3')->delete($product->preview_photo);
             }
@@ -338,7 +344,10 @@ class ProductController extends Controller
             unset($validated['preview_photo']);
         }
 
-        if ($request->hasFile('preview_bg_photo')) {
+        if ($request->boolean('remove_preview_bg_photo')) {
+            $removedPreviewPaths[] = $product->preview_bg_photo;
+            $validated['preview_bg_photo'] = null;
+        } elseif ($request->hasFile('preview_bg_photo')) {
             if ($product->preview_bg_photo) {
                 Storage::disk('s3')->delete($product->preview_bg_photo);
             }
@@ -373,7 +382,7 @@ class ProductController extends Controller
             $validated['images'] = array_values($uploadedImages);
         }
 
-        $productData = collect($validated)->except(['customer_group_discounts', 'remove_images', 'category_ids'])->toArray();
+        $productData = collect($validated)->except(['customer_group_discounts', 'remove_images', 'category_ids', 'remove_preview_photo', 'remove_preview_bg_photo'])->toArray();
         $product->update($productData);
 
         if ($request->has('category_ids')) {
@@ -388,6 +397,12 @@ class ProductController extends Controller
                 }
             }
             $product->customerGroups()->sync($syncData);
+        }
+
+        // Delete only the explicitly removed previews after saving, preserving shared gallery references.
+        $retainedPhotos = array_filter([...($product->images ?? []), $product->image, $product->preview_photo, $product->preview_bg_photo]);
+        foreach (array_unique(array_filter($removedPreviewPaths)) as $path) {
+            if (! in_array($path, $retainedPhotos, true)) Storage::disk('s3')->delete($path);
         }
 
         $this->lowStockNotifications->sync($product);

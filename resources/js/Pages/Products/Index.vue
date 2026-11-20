@@ -204,6 +204,8 @@ const form = useForm({
   remove_images: [],
   preview_photo: null,
   preview_bg_photo: null,
+  remove_preview_photo: false,
+  remove_preview_bg_photo: false,
   is_latest: false,
   is_featured: false,
   is_banner: false,
@@ -305,9 +307,10 @@ const handlePreviewPhoto = (e) => {
   const file = e.target.files[0];
   if (!file) return;
   form.preview_photo = file;
+  form.remove_preview_photo = false;
   const reader = new FileReader();
   reader.onload = (e) => {
-    previewPhotoUrl.value = e.target.result;
+    if (form.preview_photo === file) previewPhotoUrl.value = e.target.result;
   };
   reader.readAsDataURL(file);
 };
@@ -316,11 +319,21 @@ const handlePreviewBgPhoto = (e) => {
   const file = e.target.files[0];
   if (!file) return;
   form.preview_bg_photo = file;
+  form.remove_preview_bg_photo = false;
   const reader = new FileReader();
   reader.onload = (e) => {
-    previewBgPhotoUrl.value = e.target.result;
+    if (form.preview_bg_photo === file) previewBgPhotoUrl.value = e.target.result;
   };
   reader.readAsDataURL(file);
+};
+
+const removePreviewPhoto = (background = false) => {
+  const field = background ? 'preview_bg_photo' : 'preview_photo';
+  form[field] = null;
+  form[`remove_${field}`] = true;
+  (background ? previewBgPhotoUrl : previewPhotoUrl).value = null;
+  const input = (background ? previewBgPhotoInput : previewPhotoInput).value;
+  if (input) input.value = '';
 };
 
 const markImageForRemoval = (imgPath, index) => {
@@ -330,6 +343,8 @@ const markImageForRemoval = (imgPath, index) => {
 
 const openModal = (product = null) => {
   if (props.userRole !== 'admin') return;
+  form.remove_preview_photo = false;
+  form.remove_preview_bg_photo = false;
   editingProduct.value = product;
   if (product) {
     form.brand_id = product.brand_id;
@@ -1811,7 +1826,11 @@ const deleteProduct = (product) => {
                   accept="image/*"
                   ref="previewPhotoInput"
                 />
-                <img v-if="previewPhotoUrl" :src="previewPhotoUrl" class="mt-2 h-20 w-20 object-cover rounded border border-gray-300" />
+                <div v-if="previewPhotoUrl" class="relative mt-2 inline-block">
+                  <img :src="previewPhotoUrl" alt="Preview photo" class="h-20 w-20 object-cover rounded border border-gray-300" />
+                  <button type="button" :disabled="isUploading" @click="removePreviewPhoto(false)" aria-label="Remove preview photo" title="Remove preview photo" class="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white shadow hover:bg-red-700 disabled:opacity-50">&times;</button>
+                </div>
+                <p v-else-if="form.remove_preview_photo && editingProduct?.preview_photo" class="mt-2 text-xs text-gray-500">Photo will be removed when you update.</p>
               </div>
               <div>
                 <InputLabel value="Preview BG Photo" class="text-gray-700" />
@@ -1822,7 +1841,11 @@ const deleteProduct = (product) => {
                   accept="image/*"
                   ref="previewBgPhotoInput"
                 />
-                <img v-if="previewBgPhotoUrl" :src="previewBgPhotoUrl" class="mt-2 h-20 w-[120px] object-cover rounded border border-gray-300" />
+                <div v-if="previewBgPhotoUrl" class="relative mt-2 inline-block">
+                  <img :src="previewBgPhotoUrl" alt="Preview background photo" class="h-20 w-[120px] object-cover rounded border border-gray-300" />
+                  <button type="button" :disabled="isUploading" @click="removePreviewPhoto(true)" aria-label="Remove preview background photo" title="Remove preview background photo" class="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white shadow hover:bg-red-700 disabled:opacity-50">&times;</button>
+                </div>
+                <p v-else-if="form.remove_preview_bg_photo && editingProduct?.preview_bg_photo" class="mt-2 text-xs text-gray-500">Photo will be removed when you update.</p>
               </div>
             </div>
 
