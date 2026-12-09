@@ -20,7 +20,7 @@ Admins can update the status to **Under Inspection**, **Sent to Company**, **Rep
 
 Every update creates an immutable event recording the status, warranty decision, reason, notes, administrator and timestamp. Intake snapshots remain unchanged when product settings, invoices or customer records later change. The detail page separately shows today's date check.
 
-A watch can have only one open service record at a time. Completed cases can be reopened only when no other case is open. Stale updates are rejected so one admin cannot silently overwrite another admin's work. Service records do not change inventory or sales status and have no deletion endpoint.
+A watch can have only one open service record at a time. Completed cases can be reopened only when no other case is open. Stale updates are rejected so one admin cannot silently overwrite another admin's work. Service records do not change inventory or sales status. Admins can soft-delete a repair record from the repair list or detail page (with confirmation); soft deletion hides the record from active lists, releases any open-case lock on the watch, and preserves its timeline events and expense records in the database.
 
 Apply the new tables with `php artisan migrate`. No existing customer, watch or sales records are changed by this migration.
 

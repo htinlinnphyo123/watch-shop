@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class WatchService extends Model
 {
+    use SoftDeletes;
     public const STATUSES = [
         'received' => 'Watch Received', 'inspection' => 'Under Inspection',
         'awaiting_approval' => 'Awaiting Customer Approval',

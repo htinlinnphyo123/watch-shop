@@ -110,4 +110,29 @@ class WatchServiceTest extends TestCase
         $this->intake()->assertForbidden();
         $this->put(route('watch-services.update', $service), [])->assertForbidden();
     }
+
+    public function test_only_admins_can_soft_delete_a_service_and_reopen_watch_intake(): void
+    {
+        $this->intake()->assertSessionHasNoErrors();
+        $service = WatchService::sole();
+
+        foreach (['manager', 'staff', 'user'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->delete(route('watch-services.destroy', $service))->assertForbidden();
+        }
+        $this->assertNotSoftDeleted($service);
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->delete(route('watch-services.destroy', $service))->assertRedirect(route('watch-services.index'));
+
+        $this->assertSoftDeleted($service);
+        $this->assertSame(0, WatchService::count());
+        $this->assertSame(2, $service->events()->count());
+        $this->get(route('watch-services.show', $service))->assertNotFound();
+        $this->put(route('watch-services.update', $service), [])->assertNotFound();
+        $this->delete(route('watch-services.destroy', $service))->assertNotFound();
+
+        $this->intake()->assertSessionHasNoErrors();
+        $this->assertSame(1, WatchService::count());
+    }
 }

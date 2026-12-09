@@ -1,12 +1,20 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import DangerButton from '@/Components/DangerButton.vue';
 import InputError from '@/Components/InputError.vue';
+import Modal from '@/Components/Modal.vue';
 import RepairFields from '@/Components/RepairFields.vue';
+import SecondaryButton from '@/Components/SecondaryButton.vue';
 import ServiceTimeline from '@/Components/ServiceTimeline.vue';
 import RepairPrintSlip from '@/Components/RepairPrintSlip.vue';
 const props = defineProps({ service: Object, currentCheck: Object, statuses: Object, decisions: Object, faults: Object, today: String, expenseTotal: [String, Number], expectedMargin: [String, Number] });
+const page = usePage();
+const isAdmin = computed(() => page.props.auth?.user?.role === 'admin');
+const showDeleteModal = ref(false);
+const deleteForm = useForm({});
+const confirmDelete = () => deleteForm.delete(route('watch-services.destroy', props.service.id), { onSuccess: () => { showDeleteModal.value = false; } });
 const activeSection = ref('overview');
 const includePrintExpenses = ref(false);
 const printedOn = ref(new Date().toLocaleString('en-GB'));
@@ -35,7 +43,7 @@ const voidExpense = () => voidForm.patch(route('watch-services.expenses.void', [
                 <Link :href="route('watch-services.index')" class="text-sm font-medium text-gold-700 hover:underline">← All repair jobs</Link>
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div class="min-w-0"><h1 class="text-2xl font-bold text-gray-900 sm:text-3xl">Repair #{{ service.id }}</h1><p class="mt-2 break-words text-lg text-gray-700">{{ snapshot.product_name }}</p><p class="mt-1 text-sm text-gray-500">{{ service.contact_name }} · {{ service.watch_origin === 'external' ? 'Watch brought from elsewhere' : 'Watch in our inventory' }} · {{ service.service_type === 'repair' ? 'General repair' : 'Warranty service' }}</p></div>
-                    <div class="flex flex-wrap gap-2"><button type="button" @click="activeSection = 'print'" class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50">Print repair slip</button><button v-if="activeSection !== 'update'" type="button" @click="activeSection = 'update'" class="rounded-xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800">Update repair</button></div>
+                    <div class="flex flex-wrap gap-2"><button type="button" @click="activeSection = 'print'" class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50">Print repair slip</button><button v-if="activeSection !== 'update'" type="button" @click="activeSection = 'update'" class="rounded-xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white hover:bg-gray-800">Update repair</button><button v-if="isAdmin" type="button" @click="showDeleteModal = true" class="rounded-xl border border-red-200 bg-white px-5 py-3 text-sm font-semibold text-red-700 hover:bg-red-50">Delete repair</button></div>
                 </div>
                 <div class="rounded-xl border p-4" :class="service.status === 'completed' || service.status === 'ready' ? 'border-emerald-200 bg-emerald-50' : 'border-gray-200 bg-white'"><p class="text-xs font-medium text-gray-500">Current progress</p><p class="mt-1 font-semibold text-gray-900">{{ statuses[service.status] }}</p><p class="mt-1 text-sm text-gray-600">{{ statusHint }}</p></div>
             </header>
@@ -66,6 +74,16 @@ const voidExpense = () => voidForm.patch(route('watch-services.expenses.void', [
                 <RepairPrintSlip class="rounded-xl border border-gray-200" :service="service" :statuses="statuses" :decisions="decisions" :faults="faults" :include-expenses="includePrintExpenses" :expense-total="expenseTotal" :printed-on="printedOn" />
             </section>
         </div>
+        <Modal :show="showDeleteModal" max-width="md" :closeable="!deleteForm.processing" @close="showDeleteModal = false">
+            <div class="p-6">
+                <h2 class="text-lg font-semibold text-gray-900">Delete Repair #{{ service.id }}?</h2>
+                <p class="mt-2 text-sm text-gray-600">This removes <span class="font-medium text-gray-900">{{ snapshot.product_name }}</span> ({{ service.contact_name }}) from active repair records. Existing history and expenses stay archived in the database.</p>
+                <div class="mt-6 flex justify-end gap-3">
+                    <SecondaryButton :disabled="deleteForm.processing" @click="showDeleteModal = false">Cancel</SecondaryButton>
+                    <DangerButton :disabled="deleteForm.processing" @click="confirmDelete">{{ deleteForm.processing ? 'Deleting…' : 'Delete repair' }}</DangerButton>
+                </div>
+            </div>
+        </Modal>
     </AdminLayout>
     <Teleport to="body"><div class="repair-print-document"><RepairPrintSlip :service="service" :statuses="statuses" :decisions="decisions" :faults="faults" :include-expenses="includePrintExpenses" :expense-total="expenseTotal" :printed-on="printedOn" /></div></Teleport>
 </template>

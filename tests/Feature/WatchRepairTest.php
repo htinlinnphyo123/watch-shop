@@ -115,4 +115,21 @@ class WatchRepairTest extends TestCase
         $this->post(route('watch-services.expenses.store', $service), array_replace($data, ['amount' => 10, 'expense_date' => '2026-02-26']))->assertSessionHasErrors('expense_date');
         $this->assertSame(0, $service->expenses()->count());
     }
+
+    public function test_deleting_a_repair_preserves_expenses_and_blocks_further_updates(): void
+    {
+        $this->createRepair()->assertSessionHasNoErrors();
+        $service = WatchService::sole();
+        $data = ['request_id' => (string) Str::uuid(), 'amount' => '150.00', 'expense_date' => '2026-02-28', 'description' => 'Strap replacement'];
+        $this->post(route('watch-services.expenses.store', $service), $data)->assertSessionHasNoErrors();
+        $expense = $service->expenses()->sole();
+
+        $this->delete(route('watch-services.destroy', $service))->assertRedirect(route('watch-services.index'));
+        $this->assertSoftDeleted($service);
+        $this->assertDatabaseHas('watch_service_expenses', ['id' => $expense->id, 'watch_service_id' => $service->id]);
+        $this->assertSame(3, $service->events()->count());
+
+        $this->post(route('watch-services.expenses.store', $service), ['request_id' => (string) Str::uuid(), 'amount' => '20.00', 'expense_date' => '2026-02-28', 'description' => 'Late entry'])->assertNotFound();
+        $this->patch(route('watch-services.expenses.void', [$service, $expense]), ['void_reason' => 'After delete'])->assertNotFound();
+    }
 }

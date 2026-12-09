@@ -169,6 +169,17 @@ class WatchServiceController extends Controller
         return back()->with('success', 'Expense cancelled and excluded from the total. The original entry remains in the history.');
     }
 
+    public function destroy(Request $request, WatchService $watchService)
+    {
+        DB::transaction(function () use ($request, $watchService) {
+            $service = WatchService::whereKey($watchService->id)->lockForUpdate()->firstOrFail();
+            $this->event($service, $request, 'Repair record deleted.', ['type' => 'service_deleted']);
+            $service->delete();
+        });
+
+        return to_route('watch-services.index')->with('success', 'Repair / service record deleted.');
+    }
+
     private function repairRules(): array
     {
         return [
